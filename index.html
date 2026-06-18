@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JPG to PDF Converter</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    max-width:1000px;
+    margin:auto;
+    padding:20px;
+    background:#f5f5f5;
+}
+
+h1{
+    text-align:center;
+}
+
+.controls{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    margin-bottom:20px;
+}
+
+.preview-container{
+    display:flex;
+    flex-wrap:wrap;
+    gap:15px;
+}
+
+.card{
+    background:white;
+    padding:10px;
+    border-radius:10px;
+    width:180px;
+    box-shadow:0 2px 5px rgba(0,0,0,.1);
+}
+
+.card img{
+    width:100%;
+    height:140px;
+    object-fit:cover;
+    border-radius:5px;
+}
+
+.buttons{
+    display:flex;
+    gap:5px;
+    margin-top:8px;
+}
+
+button{
+    padding:8px 12px;
+    cursor:pointer;
+}
+
+.convert-btn{
+    background:#007bff;
+    color:white;
+    border:none;
+    border-radius:5px;
+}
+
+.remove-btn{
+    background:#dc3545;
+    color:white;
+    border:none;
+    border-radius:5px;
+}
+
+.move-btn{
+    background:#28a745;
+    color:white;
+    border:none;
+    border-radius:5px;
+}
+</style>
+</head>
+<body>
+
+<h1>JPG to PDF Converter</h1>
+
+<div class="controls">
+
+<input
+type="file"
+id="imageInput"
+accept="image/*"
+multiple>
+
+<br><br>
+
+<label>Page Size:</label>
+
+<select id="pageSize">
+<option value="a4">A4</option>
+<option value="letter">Letter</option>
+</select>
+
+<label style="margin-left:20px;">
+Orientation:
+</label>
+
+<select id="orientation">
+<option value="portrait">Portrait</option>
+<option value="landscape">Landscape</option>
+</select>
+
+<br><br>
+
+<button class="convert-btn" onclick="generatePDF()">
+Create PDF
+</button>
+
+</div>
+
+<div id="preview" class="preview-container"></div>
+
+<script>
+
+const images=[];
+
+document.getElementById("imageInput")
+.addEventListener("change",function(e){
+
+for(const file of e.target.files){
+
+const reader=new FileReader();
+
+reader.onload=function(event){
+
+images.push({
+name:file.name,
+src:event.target.result
+});
+
+renderImages();
+};
+
+reader.readAsDataURL(file);
+}
+
+});
+
+function renderImages(){
+
+const preview=document.getElementById("preview");
+preview.innerHTML="";
+
+images.forEach((img,index)=>{
+
+const card=document.createElement("div");
+card.className="card";
+
+card.innerHTML=`
+<img src="${img.src}">
+<p>${img.name}</p>
+
+<div class="buttons">
+<button class="move-btn"
+onclick="moveUp(${index})">↑</button>
+
+<button class="move-btn"
+onclick="moveDown(${index})">↓</button>
+
+<button class="remove-btn"
+onclick="removeImage(${index})">
+X
+</button>
+</div>
+`;
+
+preview.appendChild(card);
+
+});
+
+}
+
+function moveUp(index){
+
+if(index===0) return;
+
+[images[index],images[index-1]]
+=
+[images[index-1],images[index]];
+
+renderImages();
+
+}
+
+function moveDown(index){
+
+if(index===images.length-1) return;
+
+[images[index],images[index+1]]
+=
+[images[index+1],images[index]];
+
+renderImages();
+
+}
+
+function removeImage(index){
+
+images.splice(index,1);
+
+renderImages();
+
+}
+
+async function generatePDF(){
+
+if(images.length===0){
+
+alert("Please upload images");
+
+return;
+}
+
+const { jsPDF } = window.jspdf;
+
+const pdf=new jsPDF({
+orientation:
+document.getElementById("orientation").value,
+unit:"mm",
+format:
+document.getElementById("pageSize").value
+});
+
+const pageWidth=
+pdf.internal.pageSize.getWidth();
+
+const pageHeight=
+pdf.internal.pageSize.getHeight();
+
+for(let i=0;i<images.length;i++){
+
+if(i>0) pdf.addPage();
+
+const img=new Image();
+
+await new Promise(resolve=>{
+
+img.onload=function(){
+
+const ratio=Math.min(
+pageWidth/img.width,
+pageHeight/img.height
+);
+
+const width=img.width*ratio;
+const height=img.height*ratio;
+
+const x=(pageWidth-width)/2;
+const y=(pageHeight-height)/2;
+
+pdf.addImage(
+img,
+"JPEG",
+x,
+y,
+width,
+height
+);
+
+resolve();
+};
+
+img.src=images[i].src;
+
+});
+
+}
+
+pdf.save("converted.pdf");
+
+}
+</script>
+
+</body>
+</html>
